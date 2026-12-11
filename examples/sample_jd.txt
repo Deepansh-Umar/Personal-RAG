@@ -1,0 +1,16 @@
+Job Title: AI/ML Engineer Intern
+Company: Example Analytics
+
+About the role
+You will help build LLM-powered features and classic machine learning models for our analytics product.
+
+Responsibilities
+- Build retrieval-augmented generation (RAG) pipelines over internal documents.
+- Train and evaluate models with Python, scikit-learn and PyTorch.
+- Clean and analyse data with Pandas and NumPy; present results to the team.
+- Ship small internal tools with FastAPI or Flask.
+
+Requirements
+- Strong Python and SQL.
+- Familiarity with LLMs, prompt engineering and vector databases.
+- Git, Docker; AWS is a plus.

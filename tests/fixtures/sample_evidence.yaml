@@ -1,0 +1,59 @@
+# Fictional candidate used by the tests. Copy this file to data/career_evidence.yaml
+# and replace everything with your own details.
+profile:
+  name: "Alex Example"
+  email: "alex@example.com"
+  phone: "+1 555 0100"
+  location: "Remote"
+  linkedin: "https://linkedin.com/in/alex-example"
+  github: "https://github.com/alex-example"
+
+education:
+  - institution: "Example Institute of Technology"
+    degree: "B.S. in Data Science & Applications"
+    dates: "2023 -- 2027"
+    cgpa: "8.9/10"
+
+experiences:
+  - role: "AI Engineering Intern"
+    organization: "Example Labs"
+    dates: "May 2026 -- Aug 2026"
+    bullets:
+      - text: "Built a RAG pipeline over 2,000 support docs with ChromaDB and Python, cutting answer lookup time by 40%."
+        skills: [Python, RAG, ChromaDB, LLM]
+      - text: "Shipped a React dashboard for reviewing model outputs used by 12 annotators."
+        skills: [React, JavaScript]
+
+projects:
+  - title: "Parking Manager"
+    github_url: "https://github.com/alex-example/parking"
+    tech_stack: [Flask, SQLite, JavaScript]
+    bullets:
+      - text: "Designed a Flask & SQLite booking system with role-based access for 3 user types."
+        skills: [Flask, SQLite]
+  - title: "Sentiment Classifier"
+    github_url: "https://github.com/alex-example/sentiment"
+    tech_stack: [Python, PyTorch, Scikit-Learn, Pandas]
+    bullets:
+      - text: "Fine-tuned a PyTorch text classifier reaching 91% F1 on 50k reviews."
+        skills: [PyTorch, NLP]
+      - text: "Compared baselines in scikit-learn and tracked experiments with pandas_reports_v2 #notes."
+        skills: [Scikit-Learn, Pandas]
+  - title: "Portfolio Site"
+    live_url: "https://alex.example.com"
+    tech_stack: [HTML, CSS]
+    bullets:
+      - text: "Personal site with a blog."
+        skills: [HTML, CSS]
+
+certifications:
+  - name: "Machine Learning Foundations"
+    issuer: "Example Online"
+    topics: [Machine Learning, Python]
+  - name: "Cloud Practitioner"
+    issuer: "Example Cloud"
+    topics: [AWS, Cloud]
+
+achievements:
+  - text: "Example Judge: 300+ problems solved"
+    tags: [DSA, Problem Solving]

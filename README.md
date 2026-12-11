@@ -1,145 +1,121 @@
-# Personal Career RAG and Agentic Assistant
+# Personal Resume Engine
 
-A modular, local-first Retrieval-Augmented Generation (RAG) pipeline designed to ingest personal career documents (Markdown READMEs, LaTeX files, PDFs, and YAML) and tailor them against specific Job Descriptions (JDs).
+Turns your GitHub and a short evidence file into a **one-page LaTeX resume tailored to a job description**.
 
-Includes support for Local LLMs via Ollama, Google Gemini API, ChromaDB Vector Store, LangGraph Agentic Workflows, and a Streamlit Web Application interface.
+Two parts:
 
----
+1. **GitHub analyzer** (`analyze_github.py`): scans every public repo you own, works out what you built and with which technologies, and writes a fact-checked portfolio database plus a skills tree.
+2. **Resume builder** (`main.py`): reads a job description, picks your most relevant projects, bullets and skills, and compiles a one-page PDF.
 
-## System Architecture
-
-```
-                                  [Multi-Format Ingestion Suite]
-                                 +-------------------------------+
-                                 | - Markdown READMEs (.md)      |
-                                 | - LaTeX Resumes (.tex)        |
-                                 | - PDF Documents (.pdf)        |
-                                 | - Structured YAML (.yaml)     |
-                                 | - GitHub Profile READMEs      |
-                                 +---------------+---------------+
-                                                 |
-                                                 v
-                                     [Universal Document Loader]
-                                                 |
-                                                 v
-                                   [ChromaDB / Qdrant Vector Store]
-                                                 |
-[Target Job Description] ---> [JD Parser] -------+---> [Hybrid Vector & Skill Tag Retriever]
-                                                 |
-                                                 v
-                                   [LangGraph Agentic State Flow]
-                                  (JD Parse -> Retrieve -> Grade -> Self-Correct Loop)
-                                                 |
-                                                 v
-                                    [LLM Synthesis Engine]
-                                (Gemini API / Local Ollama LLM)
-                                                 |
-                                                 v
-                                [Tailored Resumes & LaTeX Export]
-```
+Nothing is invented. Every technology on the resume is one your code actually uses, and every bullet written by an LLM is checked against the repository: a number or a technology that does not appear there keeps the bullet off the resume.
 
 ---
 
-## Key Features Explained
+## How it works
 
-### 1. Universal Multi-Format Document Ingestion (`src/ingestors/`)
-You can drop any of the following files into the `data/` folder:
-- **Markdown READMEs (`.md`)**: Automatically splits project READMEs by headers (`#`, `##`) and auto-extracts technology tags.
-- **LaTeX Files (`.tex`)**: Parses LaTeX resume templates or past LaTeX documents into section blocks.
-- **PDF Documents (`.pdf`)**: Extracts text page-by-page.
-- **Structured YAML (`.yaml`)**: Stores structured STAR bullet points (Situation, Action, Result) linked to companies and tech tags.
-- **GitHub Repositories**: Automatically fetches public project READMEs from any GitHub profile URL.
+```
+GitHub API ──> shallow clones ──> static scan ──────────> LLM analysis ──> fact checks
+                                  (languages, deps,       (summary, features,   (numbers & tech
+                                   imports, Docker, CI,    techniques, bullets)  must exist in
+                                   tests, README, code)                          the repo)
+                                          │                                          │
+                                          └──────────> data/portfolio.db <───────────┘
+                                                       data/portfolio.md   (readable report)
+                                                       data/skills.yaml    (skills tree)
 
-### 2. Streamlit Web Application Interface (`app.py`)
-Launch the interactive web user interface locally or deploy to **Streamlit Community Cloud** with 1 click:
+job description ──> match against YOUR skills ──> rank projects & bullets ──> LaTeX ──> one-page PDF
+                    (gaps reported, never added)   (fixed: header, education)    (auto-trimmed to fit)
+```
+
+**Why not vector retrieval?** A person has tens of projects, not millions of documents. Everything fits in memory, so the builder scores all of it directly. Embedding and top-k retrieval would only lose information.
+
+**Confirmed vs declared.** A technology is *confirmed* when your code imports it or a config file uses it, and *declared* when it only appears in a dependency list (which often contains indirect packages). Only confirmed technologies reach a resume.
+
+---
+
+## Setup
+
 ```bash
-streamlit run app.py
-```
-
-### 3. Local LLMs via Ollama & Gemini API (`src/ollama_provider.py`, `src/generator.py`)
-Run private open-weight models (`llama3.2`, `qwen2.5`, `deepseek-r1`) locally via Ollama, or enter your Gemini API key in the web interface for sub-second cloud synthesis.
-
-### 4. LangGraph Agentic RAG and Self-Correction (`src/langgraph_rag.py`)
-Rather than relying on a linear pipeline, the system uses a LangGraph State Graph:
-1. **Analyze JD**: Extracts role title and required skills.
-2. **Retrieve Context**: Queries vector store.
-3. **Grade Relevance**: Evaluates whether retrieved context answers the JD requirements.
-4. **Self-Correction Loop**: If relevance score is low, automatically rewrites the search query and re-retrieves before passing to LLM synthesis!
-
----
-
-## Directory Structure
-
-```
-Personal-RAG/
-|
-+-- .venv/                     # Python Virtual Environment
-+-- .streamlit/                # Streamlit UI Theme Configuration
-|   +-- config.toml
-|
-+-- app.py                     # Streamlit Web Application Interface
-+-- main.py                    # End-to-end CLI execution script
-|
-+-- data/                      # Your career info (YAML, Markdown, LaTeX, PDF)
-|   +-- profile.yaml           # Bio summary & target roles
-|   +-- experiences.yaml       # Work history with STAR bullets & tech tags
-|   +-- projects.yaml          # Major projects & achievements
-|   +-- skills.yaml            # Skills matrix
-|   +-- strengths.yaml         # Behavioral scenarios & growth areas
-|
-+-- src/                       # Core modular pipeline
-|   +-- schema.py              # Pydantic models & DocumentChunk definition
-|   +-- loader.py              # Ingests YAML files into typed objects
-|   +-- serializer.py          # Serializes structured data into vector chunks
-|   +-- embedder.py            # Local SentenceTransformers embedding wrapper
-|   +-- store.py               # ChromaDB vector database manager
-|   +-- jd_parser.py           # Extracts skills & responsibilities from JDs
-|   +-- retriever.py           # Hybrid vector + metadata search engine
-|   +-- generator.py           # LLM RAG synthesis engine
-|   +-- ollama_provider.py     # Local Ollama LLM provider
-|   +-- langgraph_rag.py       # LangGraph agentic RAG workflow
-|   +-- latex_exporter.py      # LaTeX resume rendering engine
-|   +-- github_fetcher.py      # GitHub profile & repository README fetcher
-|   |
-|   +-- ingestors/             # Universal Document Ingestion Suite
-|       +-- md_ingestor.py     # Markdown README header chunker & tech tagger
-|       +-- tex_ingestor.py    # LaTeX document & section parser
-|       +-- pdf_ingestor.py    # PDF document page-level parser
-|       +-- universal_loader.py# Automated multi-format loader & router
-|
-+-- templates/
-|   +-- resume_template.tex    # Dynamic LaTeX resume template
-|
-+-- tests/                     # Pipeline tests
-+-- README.md
-+-- requirements.txt
-```
-
----
-
-## Quick Start Guide
-
-### 1. Virtual Environment Setup
-```bash
-# Create & activate virtual environment
 python -m venv .venv
-
-# On Windows PowerShell:
-.\.venv\Scripts\Activate.ps1
-
-# On Linux/Mac:
-source .venv/bin/activate
-
-# Install dependencies
+.venv\Scripts\activate          # Linux/Mac: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Launch the Streamlit Web App
+**LaTeX compiler.** The builder uses whichever it finds: `tools/tectonic.exe`, or `tectonic`, `latexmk`, `pdflatex`, `xelatex` on your PATH. [Tectonic](https://github.com/tectonic-typesetting/tectonic/releases) is a single executable: put it in `tools/`. Its first compile downloads the LaTeX packages it needs.
+
+**LLM for the analyzer.** Copy `.env.example` to `.env` and add a key. `.env` is ignored by git.
+
+| Provider | Setting | Notes |
+|---|---|---|
+| Gemini | `GEMINI_API_KEY` | Free tier works; requests are paced and retried automatically |
+| OpenAI-compatible | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | OpenAI, Groq, OpenRouter, LM Studio |
+| Anthropic | `ANTHROPIC_API_KEY` | |
+| Ollama | none | Fully local, but slow without a GPU (minutes per repo) |
+
+**Your details.** Copy `tests/fixtures/sample_evidence.yaml` to `data/career_evidence.yaml` and fill in your profile, education, experience and any projects you want to describe by hand. Everything in `data/` stays out of git.
+
+---
+
+## Usage
+
+```bash
+# 1. Analyse your GitHub (re-runs only re-analyse repos whose code changed)
+python analyze_github.py                      # user taken from your evidence file
+python analyze_github.py --user octocat --provider gemini
+python analyze_github.py --scan-only          # static facts only, no LLM
+
+# review data/portfolio.md, then curate:
+python analyze_github.py --exclude some-repo
+python analyze_github.py --include a-fork-you-contributed-to
+python analyze_github.py --rename ParkEase-V2 "ParkEase: Smart Parking System"
+
+# 2. Build a resume for a job
+python main.py --jd job.txt                   # -> output/resume_<company>.pdf
+python main.py --jd job.txt --no-github       # only your hand-written evidence
+python main.py --jd job.txt --llm             # also reword bullets with an LLM (guard-railed)
+python main.py --jd job.txt --template jake   # compact style instead of classic
+python main.py --jd job.txt --extras both     # force Certifications + Coding Achievements
+```
+
+`main.py` prints the skills the job asks for that are not on your resume, so you know your gaps.
+
+**Closing section.** With `--extras auto` (the default) the builder decides per job: Certifications appear when their `topics` match the job or it asks for certification, and Coding Achievements appear for software-engineering roles (DSA, algorithms, coding rounds). Use `none`, `certifications`, `achievements` or `both` to override.
+
+**Skills you cannot show in code.** List them under `self_reported_skills` in your evidence file. They join the skills tree, and anything under `no_public_evidence` is marked as such, so you know which claims an interviewer may probe.
+
+### Web page
+
 ```bash
 streamlit run app.py
 ```
 
-### 3. Deploy to Streamlit Community Cloud (Free Hosting)
-1. Push repository to GitHub.
-2. Go to [share.streamlit.io](https://share.streamlit.io).
-3. Connect your repository and select `app.py` as the main file path!
+One page: paste a job description, choose a style and closing section, and download the PDF (with a preview and the reasons behind each choice).
+
+---
+
+## Layout
+
+```
+analyze_github.py          GitHub analyzer CLI
+main.py                    resume builder CLI
+src/
+  resume_builder.py        JD matching, selection, LaTeX rendering, compilation
+  portfolio/
+    github.py              GitHub API, commit shares, shallow clones
+    scan.py                deterministic repo scan
+    analyze.py             LLM prompt and fact checks
+    llm.py                 Ollama / Gemini / OpenAI-compatible / Anthropic
+    store.py               SQLite schema
+    report.py              portfolio.md
+    skills.py              skills.yaml
+app.py                     Streamlit page: JD in, PDF out
+templates/classic.tex      default style
+templates/jake.tex         compact style
+tests/                     pytest suite (uses a fictional candidate)
+```
+
+## Tests
+
+```bash
+python -m pytest
+```

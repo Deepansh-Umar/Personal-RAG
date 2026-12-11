@@ -1,95 +1,80 @@
-import os
+"""
+Make a one-page LaTeX/PDF resume tailored to a job description.
+
+    python main.py --jd path/to/jd.txt            # keyword-based tailoring only
+    python main.py --jd jd.txt --llm              # also reword bullets with local Ollama
+    python main.py --jd jd.txt --llm --model granite3.3:8b
+    type jd.txt | python main.py                  # JD on stdin
+
+Your details come from data/career_evidence.yaml (gitignored).
+"""
+
+import argparse
 import sys
 from pathlib import Path
 
-# Configure utf-8 encoding for stdout on Windows terminals
-if hasattr(sys.stdout, 'reconfigure'):
-    sys.stdout.reconfigure(encoding='utf-8')
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
-# Add project root to sys.path
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from src.ingestors.universal_loader import UniversalDocumentLoader
-from src.embedder import SentenceTransformerEmbedder
-from src.store import VectorStore
-from src.jd_parser import HeuristicJDParser
-from src.retriever import HybridRetriever
-from src.generator import CareerRAGGenerator
-from src.langgraph_rag import LangGraphCareerAgent
+from src.portfolio.llm import load_env
+from src.resume_builder import DEFAULT_EVIDENCE, DEFAULT_PORTFOLIO_DB, ROOT, TEMPLATES, build_resume
 
 
-# Sample Job Description for Testing
-SAMPLE_JD = """
-Company: AI Scale Systems
-Role: Senior RAG & AI Platform Engineer
+def main() -> int:
+    ap = argparse.ArgumentParser(description="JD in, tailored one-page PDF resume out.")
+    ap.add_argument("--jd", type=Path, help="text file with the job description (default: stdin)")
+    ap.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE, help="your career evidence YAML")
+    ap.add_argument("--out", type=Path, default=ROOT / "output", help="output folder")
+    ap.add_argument("--llm", action="store_true", help="reword bullets with an LLM (checked: no new facts)")
+    ap.add_argument("--provider", choices=["ollama", "gemini", "openai", "anthropic"],
+                    help="LLM for --llm (default: the first key in .env, else local Ollama)")
+    ap.add_argument("--model", help="model name for the chosen provider")
+    ap.add_argument("--template", choices=["classic", "jake"], default="classic", help="resume style")
+    ap.add_argument("--extras", default="auto",
+                    choices=["auto", "none", "certifications", "achievements", "both"],
+                    help="closing sections: decided from the job by default")
+    ap.add_argument("--no-github", action="store_true", help="ignore data/portfolio.db (GitHub analysis)")
+    ap.add_argument("--tex-only", action="store_true", help="write the .tex but do not compile")
+    args = ap.parse_args()
+    load_env(ROOT / ".env")
 
-We are seeking a Senior AI Platform Engineer to build next-generation enterprise RAG systems.
-In this role, you will design microservices, optimize vector search latency, and integrate hybrid search (Qdrant/ChromaDB).
-
-Key Responsibilities:
-- Architect scalable RAG pipelines handling 10k+ requests per minute with low latency.
-- Build high-performance backend microservices using FastAPI, Python, and AWS ECS.
-- Optimize vector similarity search accuracy using custom embeddings, reranking, and metadata filtering.
-- Mentor junior software engineers and champion unit testing and CI/CD best practices.
-
-Requirements:
-- 4+ years software engineering experience in Python, FastAPI, Docker, and Microservices.
-- Hands-on experience with Vector Databases (Qdrant, ChromaDB, pgvector) and RAG architecture.
-- Demonstrated track record of optimizing system response latency and SQL/NoSQL performance.
-"""
-
-
-def run_pipeline(jd_text: str = SAMPLE_JD, use_langgraph: bool = True):
-    base_dir = Path(__file__).parent
-    data_dir = base_dir / "data"
-    db_dir = base_dir / "chroma_db"
-
-    print("\n[+] Starting Personal Career RAG Pipeline...")
-    print("=" * 60)
-
-    # Step 1: Universal Document Ingestion (YAML, Markdown READMEs, LaTeX, PDF)
-    print("\n[Step 1] Ingesting Personal Documents (YAML, Markdown READMEs, LaTeX, PDFs)...")
-    loader = UniversalDocumentLoader()
-    chunks = loader.load_directory(data_dir)
-    print(f" -> Generated {len(chunks)} multi-format searchable document chunks.")
-
-    # Step 2: Embed & Store in Vector DB
-    print("\n[Step 2] Initializing local vector store (ChromaDB + SentenceTransformers)...")
-    embedder = SentenceTransformerEmbedder("all-MiniLM-L6-v2")
-    vector_store = VectorStore(
-        collection_name="universal_career_collection",
-        persist_dir=str(db_dir),
-        embedder=embedder
-    )
-    vector_store.add_chunks(chunks)
-    print(" -> Indexed all multi-format chunks into local ChromaDB!")
-
-    if use_langgraph:
-        print("\n[Step 3] Running LangGraph Agentic RAG Pipeline (With State & Self-Correction)...")
-        agent = LangGraphCareerAgent(vector_store)
-        state = agent.execute(jd_text)
-        result = state["final_output"]
+    if args.jd:
+        jd_text = args.jd.read_text(encoding="utf-8")
+    elif not sys.stdin.isatty():
+        jd_text = sys.stdin.read()
     else:
-        # Step 3: Parse Target Job Description
-        print("\n[Step 3] Analyzing Target Job Description...")
-        jd_parser = HeuristicJDParser()
-        parsed_jd = jd_parser.parse(jd_text, title="Senior RAG & AI Platform Engineer", company="AI Scale Systems")
+        ap.error("give --jd FILE or pipe the job description on stdin")
+    if len(jd_text.strip()) < 30:
+        ap.error("the job description looks empty")
 
-        # Step 4: Hybrid Retrieval
-        print("\n[Step 4] Performing Hybrid Vector Search...")
-        retriever = HybridRetriever(vector_store)
-        retrieved_chunks = retriever.retrieve_context(parsed_jd, top_k=5)
+    try:
+        r = build_resume(jd_text, out_dir=args.out, evidence_path=args.evidence,
+                         use_llm=args.llm, model=args.model, provider=args.provider, compile_it=not args.tex_only,
+                         progress=lambda msg: print("  ... " + msg, flush=True),
+                         portfolio_db=None if args.no_github else DEFAULT_PORTFOLIO_DB,
+                         template_path=TEMPLATES[args.template], extras_mode=args.extras)
+    except FileNotFoundError as e:
+        print(e)
+        return 1
 
-        # Step 5: Synthesis Engine
-        print("\n[Step 5] Synthesizing Tailored Resume Content...")
-        generator = CareerRAGGenerator()
-        result = generator.generate_tailored_content(parsed_jd, retrieved_chunks)
-
-    print("\n" + "=" * 60)
-    print("RAG TAILORED RESUME OUTPUT & ANALYSIS")
-    print("=" * 60 + "\n")
-    print(result)
+    print(f"Role:      {r.jd.title}" + (f" @ {r.jd.company}" if r.jd.company else ""))
+    print(f"Matched:   {', '.join(sorted(r.jd.matched)) or '(none)'}")
+    if r.jd.gaps:
+        print(f"Not on your resume (JD asks for): {', '.join(r.jd.gaps)}")
+    print(f"Projects:  {', '.join(r.projects)}")
+    print(f"Closing:   {', '.join(r.sections) or '(none)'}")
+    if args.llm:
+        print(f"Rewrites:  {r.rewrites_accepted} accepted, {r.rewrites_rejected} rejected by guardrails")
+    for line in r.log:
+        print("  - " + line)
+    print(f"\nLaTeX:     {r.tex_path}")
+    if r.pdf_path:
+        print(f"PDF:       {r.pdf_path}  ({r.pages} page{'s' if r.pages != 1 else ''})")
+        return 0
+    return 0 if args.tex_only else 2
 
 
 if __name__ == "__main__":
-    run_pipeline()
+    sys.exit(main())
