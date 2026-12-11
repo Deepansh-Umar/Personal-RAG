@@ -1,0 +1,77 @@
+% Compact one-page resume, in the style of Jake Gutierrez's resume (MIT).
+% src/resume_builder.py fills the double-percent placeholders; all text is escaped there.
+\documentclass[letterpaper,10pt]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+  \pdfgentounicode=1
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+\setlength{\parindent}{0pt}
+
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% ---- building blocks used by the generator ----
+\newcommand{\resumeSep}{$|$}
+\newcommand{\resumeSection}[1]{\section{#1}}
+\newcommand{\resumeEducation}[4]{\hspace{0.15in}%
+  \begin{tabular*}{0.96\textwidth}[t]{l@{\extracolsep{\fill}}r}
+    \textbf{#1} & #2 \\ \textit{\small#3} & \textit{\small #4} \\
+  \end{tabular*}\par\vspace{-2pt}}
+\newcommand{\resumeExperience}[4]{\hspace{0.15in}%
+  \begin{tabular*}{0.96\textwidth}[t]{l@{\extracolsep{\fill}}r}
+    \textbf{#3} & #2 \\ \textit{\small#1} & \textit{\small #4} \\
+  \end{tabular*}\par\vspace{-4pt}}
+\newcommand{\resumeProject}[3]{\hspace{0.15in}%
+  \begin{tabular*}{0.96\textwidth}{l@{\extracolsep{\fill}}r}
+    \small\textbf{#1}\if\relax\detokenize{#2}\relax\else{} $|$ \emph{#2}\fi & \small #3 \\
+  \end{tabular*}\par\vspace{-4pt}}
+\newenvironment{resumeBullets}{\begin{itemize}[leftmargin=0.4in, itemsep=0pt, topsep=2pt]\small}{\end{itemize}\vspace{-2pt}}
+\newcommand{\resumeItem}[1]{\item #1}
+\newenvironment{resumeSkills}{\begin{itemize}[leftmargin=0.15in, label={}, itemsep=-2pt]\small}{\end{itemize}}
+\newcommand{\resumeSkillLine}[2]{\item \textbf{#1}{: #2}}
+
+\begin{document}
+
+\begin{center}
+    \textbf{\Huge \scshape %%NAME%%} \\ \vspace{2pt}
+    \small %%CONTACT%%
+\end{center}
+
+%%EDUCATION%%
+%%EXPERIENCE%%
+%%PROJECTS%%
+%%SKILLS%%
+%%EXTRAS%%
+\end{document}

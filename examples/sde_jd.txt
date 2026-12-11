@@ -1,0 +1,9 @@
+Job Title: Backend Software Engineer Intern
+Company: Example Systems
+
+Build and maintain REST APIs in Python (Flask or FastAPI) backed by PostgreSQL and Redis.
+Write clean, tested code and take part in code reviews.
+
+Requirements
+- Strong fundamentals in data structures and algorithms; you will face a coding round.
+- Python, SQL, Git; Docker is a plus.

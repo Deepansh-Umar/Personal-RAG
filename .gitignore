@@ -29,3 +29,10 @@ __pycache__/
 # System Files
 .DS_Store
 Thumbs.db
+
+# Local tools (LaTeX compiler) and archives
+tools/
+*.zip
+
+# Secrets
+.env

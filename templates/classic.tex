@@ -1,0 +1,68 @@
+% Classic one-page resume (A4, Computer Modern / Latin Modern, ruled section titles).
+% src/resume_builder.py fills the double-percent placeholders; all text is escaped there.
+% The commands below decide how each part looks; the builder only says what the parts are.
+\documentclass[a4paper,10pt]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}   % XeTeX / Tectonic: Latin Modern, the Unicode version of the default font
+\fi
+\usepackage[left=0.7in,right=0.7in,top=0.6in,bottom=0.6in]{geometry}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tabularx}
+\usepackage{xcolor}
+
+\pagestyle{empty}
+
+% Section Formatting
+\titleformat{\section}{
+    \large\bfseries
+}{}{0em}{}[\titlerule]
+
+\titlespacing{\section}{0pt}{6pt}{4pt}
+
+\setlist[itemize]{
+    leftmargin=14pt,
+    itemsep=2pt,
+    topsep=2pt
+}
+
+% ---- building blocks used by the generator ----
+\newcommand{\resumeSep}{\;|\;}
+\newcommand{\resumeSection}[1]{\section*{#1}}
+% {institution}{dates}{degree}{right-hand note, e.g. CGPA}
+\newcommand{\resumeEducation}[4]{\textbf{#1} \hfill #2 \\
+#3 \hfill #4\par\vspace{4pt}}
+% {organisation}{dates}{role}{location}
+\newcommand{\resumeExperience}[4]{\textbf{#1} \hfill \textit{#2}\\
+\textit{#3} \hfill \textit{#4}}
+% {title}{tech stack (not shown in this style)}{links}
+\newcommand{\resumeProject}[3]{\textbf{#1}
+\hfill
+#3}
+\newenvironment{resumeBullets}{\begin{itemize}}{\end{itemize}}
+\newcommand{\resumeItem}[1]{\item #1}
+\newenvironment{resumeSkills}{}{}
+\newcommand{\resumeSkillLine}[2]{\textbf{#1:} #2\par}
+
+\begin{document}
+
+%==================== HEADER ====================%
+
+\begin{center}
+    {\LARGE \textbf{%%NAME%%}} \\[4pt]
+    %%CONTACT%%
+\end{center}
+
+%%EDUCATION%%
+%%EXPERIENCE%%
+%%PROJECTS%%
+%%SKILLS%%
+%%EXTRAS%%
+\end{document}
