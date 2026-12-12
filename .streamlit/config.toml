@@ -3,3 +3,11 @@ toolbarMode = "minimal"
 
 [server]
 headless = true
+# The watcher inspects every imported module to reload on save; with the
+# transformers library loaded that floods the log with harmless import errors.
+# For development with reload-on-save: streamlit run app.py --server.fileWatcherType auto
+fileWatcherType = "none"
+
+[browser]
+# Streamlit sends anonymous usage statistics by default; this app keeps everything local.
+gatherUsageStats = false
