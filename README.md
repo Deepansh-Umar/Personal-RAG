@@ -138,8 +138,13 @@ streamlit run app.py
 ```
 
 - **Load my data** re-analyses your GitHub (only repositories whose code changed) and refreshes the search index. Run it after setting up or changing your details. Only one load runs at a time.
-- **Resume tab:** paste a job description, or **Import job description** from a PDF, Word, text, Markdown, LaTeX or HTML file. Choose a style and closing section, then download the PDF. The page shows a preview and the reasons behind each choice.
-- **Application questions tab:** paste a question from the form and choose a length, then copy the draft. It can be tailored to the job description from the Resume tab, and it shows the evidence it used.
+- **Resume tab:** paste a job description, **fetch it from a job link**, or import it from a PDF, Word, text, Markdown, LaTeX or HTML file. Choose a style and closing section, then download the PDF. The page shows a preview and the reasons behind each choice. **Track this application** saves the job together with a copy of the exact resume generated for it.
+- **Application questions tab:** paste a question from the form and choose a length. The tab shows a draft, which can be tailored to the job description from the Resume tab, along with the evidence it used. Edit the draft into your own words and **save it to the answer bank**. When a similar question comes up later, your earlier answers are shown first.
+- **Tracker tab:** every application with its status (saved, applied, interviewing, offer, rejected, withdrawn) and notes, both editable in the table. Each one keeps its timeline, the resume sent, the skills matched and missing, and the answers saved for it.
+
+**Job links.** Greenhouse, Lever and Ashby links are read through those boards' public job APIs. Other career pages are read from the structured `JobPosting` data most of them include, or from the page text. LinkedIn, Indeed and Glassdoor are never fetched, because their terms forbid automated access: paste their text instead. Only public `http(s)` addresses are fetched.
+
+Applications live in `data/applications.db`, with each resume copied to `data/applications/<id>/`; both stay out of git.
 
 ---
 
@@ -167,6 +172,9 @@ src/
     evaluate.py            hit@k / recall@k / MRR
     pipeline.py            "Load my data": GitHub analysis + index refresh
   jd_import.py             job description from PDF / Word / text / HTML
+  jobs/
+    fetch.py               job description from a link (Greenhouse / Lever / Ashby / JSON-LD / page)
+    tracker.py             applications, status history, answer bank (SQLite)
 app.py                     Streamlit app: resume + application questions
 eval/questions.yaml        labelled retrieval questions
 scripts/license_report.py  dependency license inventory

@@ -63,7 +63,7 @@ the project itself adopts a compatible license.
 | OpenAI / Anthropic APIs | API inputs are not used for training by default. Usage policies apply to what is generated. |
 | GitHub REST API | Public data only. Rate limits apply (60 requests an hour without a token), and the GitHub Terms of Service govern automated access. Repositories are analysed only for the user who owns them. |
 | Hugging Face Hub | Used once to download the embedding model. The app then loads it from the local cache, and Hub telemetry is turned off. |
-| Job boards (planned) | Use official or public APIs (Greenhouse, Lever, Ashby job boards). LinkedIn's and Indeed's terms forbid scraping. |
+| Job boards | Links are read through Greenhouse's, Lever's and Ashby's public job-board APIs, which exist for showing postings elsewhere. Other career pages are read once, on the user's request, like a browser would. LinkedIn, Indeed and Glassdoor forbid automated access, so the app refuses their links and asks for pasted text. Batch or scheduled crawling would need each site's terms and robots.txt checked first. |
 
 Telemetry: Chroma's anonymous telemetry and Streamlit's usage statistics are both
 turned off, so the app sends nothing anywhere except the LLM calls the user configures.
