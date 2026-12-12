@@ -1,0 +1,18 @@
+# Personal facts that application forms ask for. These are never generated:
+# a question that asks for one is answered from here word for word, or the app
+# tells you which line to fill in.
+#
+# Copy to data/application_facts.yaml (kept out of git) and fill in what applies.
+# Leave a value empty to be asked about it.
+
+notice_period: ""          # e.g. "Immediately available" / "30 days"
+start_date: ""             # e.g. "Available from June 2027"
+internship_duration: ""    # e.g. "6 months, full-time"
+graduation: ""             # e.g. "Expected to graduate in 2028"
+expected_salary: ""        # e.g. "As per company standards" / a figure
+current_salary: ""
+work_authorization: ""     # e.g. "Indian citizen; no sponsorship needed for roles in India"
+relocation: ""             # e.g. "Yes, open to relocating anywhere in India"
+work_mode: ""              # e.g. "Open to remote, hybrid or on-site"
+location: ""               # e.g. "Hyderabad, India"
+years_experience: ""       # e.g. "Two internships (4 months in total)"

@@ -1,0 +1,67 @@
+# Retrieval evaluation set: typical application-form questions, each labelled with
+# the sources (repository names, or "resume") a good answer has to draw on.
+# Run:  python ask.py --eval eval/questions.yaml
+#
+# Labels follow the fact-checked GitHub analysis; a question counts as a hit when
+# any expected source is retrieved.
+
+- q: Describe a project where you used caching to make something faster.
+  expect: [URL-shortner, ParkEase-V2]
+- q: Have you worked with background jobs or task queues?
+  expect: [ParkEase-V2]
+- q: Tell us about a REST API you designed and built.
+  expect: [URL-shortner, ParkEase-V2, TDS]
+- q: How have you protected an API from abuse?
+  expect: [URL-shortner]
+- q: Describe your experience with authentication and access control.
+  expect: [ParkEase-V2, zeroplast]
+- q: What frontend frameworks have you used in a real project?
+  expect: [ParkEase-V2, SIH-AutoHMPI]
+- q: Have you built anything with React and TypeScript?
+  expect: [SIH-AutoHMPI]
+- q: Tell us about a project with a social or environmental impact.
+  expect: [zeroplast]
+- q: Describe a time you built a tool that made studying or learning easier.
+  expect: [DSA-Squad, Academic-Utility-App]
+- q: Have you built a gamified or community-driven app?
+  expect: [DSA-Squad, zeroplast]
+- q: Describe a machine learning project from data cleaning to model evaluation.
+  expect: [Heavy-Machine-Price-Prediction, text_sentiment_classification, california_housing_price_prediction, Diabetes-Prediction]
+- q: How did you handle missing or messy data in a project?
+  expect: [Heavy-Machine-Price-Prediction, california_housing_price_prediction, Diabetes-Prediction, MLP]
+- q: Tell us about your experience with gradient boosting models.
+  expect: [Heavy-Machine-Price-Prediction, text_sentiment_classification]
+- q: Have you tuned hyperparameters or used cross-validation?
+  expect: [Heavy-Machine-Price-Prediction, text_sentiment_classification]
+- q: Describe an NLP or text classification project.
+  expect: [text_sentiment_classification, MCQ-Solver]
+- q: Have you worked with transformer models or Hugging Face?
+  expect: [MCQ-Solver]
+- q: Describe your experience with deep learning frameworks like PyTorch.
+  expect: [MCQ-Solver]
+- q: Have you combined several models into an ensemble?
+  expect: [text_sentiment_classification]
+- q: Tell us about a regression problem you solved.
+  expect: [Heavy-Machine-Price-Prediction, california_housing_price_prediction, fcc-dawp-sea_level_predictor]
+- q: Describe your experience with data visualisation.
+  expect: [fcc-dawp-medical_data_visualizer, fcc-dawp-time_series_vizualizer, fcc-dawp-sea_level_predictor, SIH-AutoHMPI]
+- q: Have you worked with large language models or LLM APIs?
+  expect: [Personal-RAG, TDS]
+- q: Describe a retrieval-augmented generation or vector search system you built.
+  expect: [Personal-RAG]
+- q: Have you deployed a web app? Where and how?
+  expect: [DSA-Squad, SIH-AutoHMPI, zeroplast, TDS]
+- q: Have you written automation scripts or command-line tools?
+  expect: [file-organizer]
+- q: Have you written unit tests for your code?
+  expect: [file-organizer, fcc-scwp-polygon-area, fcc-dawp-demo_data_analyzer]
+- q: Tell us about your work experience or internships.
+  expect: [resume]
+- q: What is your educational background?
+  expect: [resume]
+- q: What certifications have you completed?
+  expect: [resume]
+- q: How have you practised data structures and algorithms?
+  expect: [leetcode, resume, DSA-Squad]
+- q: Have you built software in Java?
+  expect: [Student-Management, leetcode]
