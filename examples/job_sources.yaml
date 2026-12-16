@@ -1,0 +1,87 @@
+# Companies whose own job boards the internship finder checks. Every entry was
+# checked against the live board (December 2026) and had roles located in India.
+# Internships are seasonal: a company with none open today is kept for when they open.
+#
+# kind: greenhouse | lever | ashby | smartrecruiters   ref: the board's name in its URL
+# kind: sitemap  ref: the careers site's sitemap.xml   options: which URLs are job pages
+#
+# Add more in the app (Find internships > Sources) by pasting a careers link.
+
+# --- Indian startups and product companies
+- {company: Groww, kind: greenhouse, ref: groww}
+- {company: Meesho, kind: lever, ref: meesho}
+- {company: CRED, kind: lever, ref: cred}
+- {company: Paytm, kind: lever, ref: paytm}
+- {company: Zeta, kind: lever, ref: zeta}
+- {company: FamPay, kind: lever, ref: fampay}
+- {company: InMobi, kind: greenhouse, ref: inmobi}
+- {company: Pocket FM, kind: lever, ref: pocketfm}
+- {company: Hevo Data, kind: lever, ref: hevodata}
+- {company: Mindtickle, kind: lever, ref: mindtickle}
+- {company: HighRadius, kind: greenhouse, ref: highradius}
+- {company: Netradyne, kind: greenhouse, ref: netradyne}
+- {company: Druva, kind: greenhouse, ref: druva}
+- {company: Sigmoid, kind: greenhouse, ref: sigmoid}
+- {company: HackerRank, kind: greenhouse, ref: hackerrank}
+- {company: Observe.AI, kind: greenhouse, ref: observeai}
+- {company: SpotDraft, kind: ashby, ref: spotdraft}
+- {company: Headout, kind: ashby, ref: headout}
+- {company: Freshworks, kind: smartrecruiters, ref: Freshworks}
+
+# --- AI companies hiring in India
+- {company: Sarvam AI, kind: ashby, ref: sarvam}
+- {company: Atlan, kind: ashby, ref: atlan}
+- {company: Composio, kind: ashby, ref: composio}
+- {company: Bolna, kind: ashby, ref: bolna}
+- {company: Smallest AI, kind: ashby, ref: smallest}
+- {company: Scale AI, kind: greenhouse, ref: scaleai}
+
+# --- global companies with Indian offices
+- {company: Twilio, kind: greenhouse, ref: twilio}
+- {company: Coinbase, kind: greenhouse, ref: coinbase}
+- {company: Airbnb, kind: greenhouse, ref: airbnb}
+- {company: Figma, kind: greenhouse, ref: figma}
+- {company: 6sense, kind: greenhouse, ref: 6sense}
+- {company: Turing, kind: greenhouse, ref: turing}
+- {company: Duolingo, kind: greenhouse, ref: duolingo}
+- {company: Adyen, kind: greenhouse, ref: adyen}
+- {company: JumpCloud, kind: lever, ref: jumpcloud}
+- {company: Nium, kind: lever, ref: nium}
+- {company: UiPath, kind: ashby, ref: uipath}
+- {company: ClickHouse, kind: ashby, ref: clickhouse}
+- {company: LinkedIn, kind: smartrecruiters, ref: LinkedIn3}
+- {company: Bosch, kind: smartrecruiters, ref: BoschGroup}
+- {company: Experian, kind: smartrecruiters, ref: Experian}
+- {company: NielsenIQ, kind: smartrecruiters, ref: NielsenIQ}
+- {company: Western Digital, kind: smartrecruiters, ref: WesternDigital}
+- {company: Ubisoft, kind: smartrecruiters, ref: Ubisoft2}
+
+# --- banks and large employers with their own careers sites
+- company: Wells Fargo
+  kind: sitemap
+  ref: https://www.wellsfargojobs.com/sitemap.xml
+  options: {url_pattern: '/en/jobs/r-\d+/', max_pages: 80}
+
+# --- Workday careers sites, many with large Hyderabad offices (checked at most every 12 hours)
+- {company: Salesforce, kind: workday, ref: salesforce.wd12/External_Career_Site}
+- {company: Novartis, kind: workday, ref: novartis.wd3/Novartis_Careers}
+- {company: Evernorth (Cigna), kind: workday, ref: cigna.wd5/cignacareers}
+- {company: Thomson Reuters, kind: workday, ref: thomsonreuters.wd5/External_Career_Site}
+- {company: Broadridge, kind: workday, ref: broadridge.wd5/Careers}
+- {company: Carrier, kind: workday, ref: carrier.wd5/jobs}
+- {company: Bristol Myers Squibb, kind: workday, ref: bristolmyerssquibb.wd5/BMS}
+- {company: Zoetis, kind: workday, ref: zoetis.wd5/zoetis_intl}
+- {company: Vanguard, kind: workday, ref: vanguard.wd5/vanguard_external}
+- {company: NVIDIA, kind: workday, ref: nvidia.wd5/NVIDIAExternalCareerSite}
+
+# --- more Hyderabad and India tech employers
+- {company: Zenoti, kind: greenhouse, ref: zenoti}
+- {company: Nasdaq, kind: greenhouse, ref: nasdaq}
+- {company: Tekion, kind: ashby, ref: tekion}
+
+# --- curated lists: hand-checked links to official careers pages. Their companies' own boards
+# are added as sources automatically, so those companies are then watched directly.
+- company: DebugWithShubham
+  kind: debugwithshubham
+  ref: https://debugwithshubham-web-page.onrender.com/api/jobs/
+  options: {max_age_days: 45}

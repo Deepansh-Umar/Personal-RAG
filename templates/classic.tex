@@ -49,7 +49,7 @@
 \newenvironment{resumeBullets}{\begin{itemize}}{\end{itemize}}
 \newcommand{\resumeItem}[1]{\item #1}
 \newenvironment{resumeSkills}{}{}
-\newcommand{\resumeSkillLine}[2]{\textbf{#1:} #2\par}
+\newcommand{\resumeSkillLine}[2]{{\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000\noindent\hangindent=1.2em\hangafter=1 \textbf{#1:} #2\par}}
 
 \begin{document}
 

@@ -16,7 +16,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Protocol, Sequence
+from typing import Callable, Dict, List, Optional, Protocol, Sequence, Tuple
 
 from .chunks import Chunk
 
@@ -60,6 +60,12 @@ class LocalEmbedder:
         prefix = QUERY_INSTRUCTION if "bge" in self.name.lower() else ""
         return self.model.encode([prefix + text], normalize_embeddings=True,
                                  show_progress_bar=False)[0].tolist()
+
+    def embed_queries(self, texts: Sequence[str]) -> List[List[float]]:
+        """Many queries in one batch (job requirements matched against your evidence)."""
+        prefix = QUERY_INSTRUCTION if "bge" in self.name.lower() else ""
+        return self.model.encode([prefix + t for t in texts], batch_size=32, normalize_embeddings=True,
+                                 show_progress_bar=False).tolist()
 
 
 # ---------------------------------------------------------------- store
@@ -145,6 +151,16 @@ class ChromaStore:
 
     def count(self) -> int:
         return self.col.count()
+
+    def matrix(self) -> Tuple[List[Hit], List[List[float]]]:
+        """Every chunk with its vector, for comparing many queries at once."""
+        got = self.col.get(include=["documents", "metadatas", "embeddings"])
+        hits = [Hit(id=cid, text=doc or "", source=str((m or {}).get("source", "")),
+                    kind=str((m or {}).get("kind", "")), title=str((m or {}).get("title", "")),
+                    path=str((m or {}).get("path", "")), url=str((m or {}).get("url", "")), score=0.0)
+                for cid, doc, m in zip(got["ids"], got["documents"] or [], got["metadatas"] or [])]
+        vecs = got.get("embeddings")
+        return hits, [list(v) for v in vecs] if vecs is not None else []
 
     def documents(self) -> List[Hit]:
         got = self.col.get(include=["documents", "metadatas"])

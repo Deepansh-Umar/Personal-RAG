@@ -28,6 +28,8 @@ job description ──> match against YOUR skills ──> rank projects & bullet
                     (gaps reported, never added)   (fixed: header, education)    (auto-trimmed to fit)
 ```
 
+**How projects and skills are chosen.** Each project scores on the JD's skills named in its bullets and stack, plus how well its indexed evidence covers the requirements by meaning. The job title adds a smaller push toward the matching kind of work: software projects for a SWE title, ML projects for an ML or AI title. Projects you wrote up in `career_evidence.yaml` edge out the analyzer's. A JD that names nothing you have (an SAP ABAP role, say) still gets your relevant projects rather than noise. Skill lines follow the same role: a software resume leads with languages and Web & Backend and keeps at most six lines. A project whose `github_url` names no repo of yours is flagged in the Resume tab, since it would print a dead link and repeat the analyzer's copy of the same repo.
+
 **Where retrieval is used, and where it is not.** The resume builder ranks a few dozen structured projects, so it scores all of them directly: top-k retrieval would only lose information. Open-ended form questions are different: answering them means searching free text across every README, notebook and source file, which is what the answer assistant's retrieval is for.
 
 **Confirmed vs declared.** A technology is *confirmed* when your code imports it or a config file uses it, and *declared* when it only appears in a dependency list (which often contains indirect packages). Only confirmed technologies reach a resume.
@@ -137,9 +139,35 @@ python ask.py --search "caching"                        # see what would be retr
 streamlit run app.py
 ```
 
+Or, on Windows especially, `python start_app.py`. It runs the app in the background with a console of its own, so a stop signal meant for the terminal you started it from can't stop it. It also opens the browser and writes any stop signal it receives to `data/app.log`. Stop it with `python start_app.py --stop`; check it with `--status`.
+
 - **Load my data** re-analyses your GitHub (only repositories whose code changed) and refreshes the search index. Run it after setting up or changing your details. Only one load runs at a time.
-- **Resume tab:** paste a job description, or **Import job description** from a PDF, Word, text, Markdown, LaTeX or HTML file. Choose a style and closing section, then download the PDF. The page shows a preview and the reasons behind each choice.
-- **Application questions tab:** paste a question from the form and choose a length, then copy the draft. It can be tailored to the job description from the Resume tab, and it shows the evidence it used.
+- **Find internships tab:** internships (optionally entry-level roles too) in India, read straight from companies' own job boards and DebugWithShubham's hand-checked list. A search bar matches title, company, skill, city or text, and the city filter always offers the main tech cities (Hyderabad, Bengaluru, Pune and others). Postings are sorted by best match, newest posting date or most recently found. Each one shows the skills you have and the ones you're missing, plus "New", stipend and batch badges. **Why this match** lists the requirements your projects cover best, with the closest evidence, and the ones you have little evidence for. **Read this JD with AI** adds a checked reading of the posting. **Tailor & track** builds a resume for a posting and adds it to the tracker in one click. **Closed** removes a posting that no longer takes applications, for good. **Re-check these links** opens the shown postings' links and removes the ones that have closed. Under **Sources** you see the companies being checked; add one by pasting its careers link.
+- **Resume tab:** paste a job description, **fetch it from a job link**, or import it from a PDF, Word, text, Markdown, LaTeX or HTML file. Choose a style and closing section, optionally have the AI read the job description first, then download the PDF. The page shows a preview and the reasons behind each choice. **Track this application** saves the job together with a copy of the exact resume generated for it.
+- **Application questions tab:** paste a question from the form and choose a length. The tab shows a draft, which can be tailored to the job description from the Resume tab, along with the evidence it used. Edit the draft into your own words and **save it to the answer bank**. When a similar question comes up later, your earlier answers are shown first. Ask it for advice instead, such as "what skills should I add for a SWE role?", and it counts what the open postings for that kind of role in your feed ask for: the skills you have (make them prominent) and the ones you don't (worth learning).
+- **Tracker tab:** one card per application, filtered by status (with counts) or searched by company or role. The status dropdown on each card (saved, applied, interviewing, offer, rejected, withdrawn) saves as soon as you pick. **Details & notes** has a notes box with a Save button, the posting link, the resume you sent, the job, your saved answers and the timeline. A red badge shows when the posting has closed. Each one keeps its timeline, the resume sent, the skills matched and missing, and the answers saved for it.
+
+**Job links.** Greenhouse, Lever, Ashby, SmartRecruiters and Workday links are read through those boards' public job APIs. Other career pages are read from the structured `JobPosting` data most of them include, or from the page text. LinkedIn, Indeed and Glassdoor are never fetched, because their terms forbid automated access: paste their text instead. Only public `http(s)` addresses are fetched.
+
+**Where internships come from.** Postings come from employers' own boards, which are genuine by construction, and from [DebugWithShubham](https://debugwithshubham.com/jobs)'s hand-checked list of links to official careers pages, credited on every posting.
+
+| Source | How it is read |
+|---|---|
+| Greenhouse, Lever, Ashby | Their public job-board APIs, one request per company |
+| SmartRecruiters | Its public postings API filtered to India, plus one request per relevant posting for its description |
+| Workday (e.g. Salesforce, Novartis, NVIDIA) | The JSON search the careers page itself uses, filtered to India: the newest 60 jobs, plus one request per new student/graduate posting for its description. Workday limits request rates per data centre (wd1, wd5, …) across all the companies it hosts there. So requests to one data centre are spaced 3 s apart, at most 6 of its companies are read per check (least recently read first), and each Workday company is read at most once a day (`--force` overrides). On a "429 slow down" the finder leaves that data centre alone for 15 minutes instead of retrying, and the companies it skipped are read on a later check. robots.txt is respected. |
+| DebugWithShubham | The public list behind his jobs page, one request per check (listings from the last 45 days). Each description is read once from the company's own page. When a listing links to a company board the finder supports, that board is **added as a source automatically** ("Found via" in Sources), so the company is watched directly from then on, including openings the list never mentions. |
+| Careers sitemaps (e.g. Wells Fargo) | The sitemap lists job pages. Only pages whose URL looks like an internship or graduate role are opened, each once, a second apart, and only where robots.txt allows. |
+
+The starter list, [examples/job_sources.yaml](examples/job_sources.yaml), has 58 companies, each checked against its live board, including Hyderabad employers such as Salesforce, Novartis, Evernorth, Thomson Reuters, Broadridge, Carrier, Bristol Myers Squibb, Zoetis, Vanguard, Zenoti and HighRadius. New starters added in later versions reach existing databases too; a source you removed stays removed. Sources are read in parallel. The finder keeps roles located in India (or remote and open to India) that are internships, apprenticeships or trainee roles, or entry-level ones on request. It drops senior titles, entry-level titles whose description asks for 3+ years of experience ("Software Engineer I, 4-6 years of SAP ABAP") unless it also welcomes freshers, and by default non-tech roles. Skills are matched on the job itself: "About us", benefits and equal-opportunity text are left out, so "any protected classification" in a legal footer is not the ML skill Classification. Postings that disappear from a board are marked closed. Lists that keep closed jobs (curated lists), and sources that don't list every open job (Workday's newest, sitemaps), are handled differently: every check opens up to 60 of their posting links, each at most once a day. A posting whose link is gone (404/410, off its board, past its closing date, or whose page says it is closed or filled) is closed, together with copies of the same job reached through other links (matched by requisition id, e.g. R5058608). A link that can't be read proves nothing, so the posting stays. Closed postings never come back, even if a list keeps showing them. Postings from anywhere else (curated lists, pasted text, other sites) are checked for common Indian internship-scam signs: a fee, WhatsApp-only applications, a personal email address, requests for Aadhaar or bank details, data-entry "work from home" offers, or an apply link that is a Google/Microsoft form or a short link instead of a careers site.
+
+**Matching.** A posting's match is half *skills* (the share of the skills it names that you have, smoothed) and half *meaning*. For meaning, its technical requirement lines are embedded with the same local model as your evidence (bge-small) and compared with every chunk of it: resume bullets, GitHub analyses, READMEs and code. Each requirement gets a coverage score and the evidence closest to it. Generic lines ("good communication skills") are left out because they are close to everything. On 29 live postings, this told tech roles from non-tech ones with AUC 0.86, against 0.72 for raw similarity over all lines. Without a search index (before **Load my data**) the match is skills only.
+
+**AI reading of a JD** (optional; uses the LLM in `.env`). It extracts must-haves vs nice-to-haves, requirements, eligibility (graduation years, degrees, CGPA), stipend, duration, work mode, deadline, interview rounds and red flags. Everything is checked against the posting's own text: skills it does not name, and numbers it does not contain, are dropped and listed as dropped. The checked requirements then drive the meaning match. On the Resume tab, its skills feed the tailoring, and projects are also ranked by how well each repository's evidence covers the job's requirements. That lifts a project that does what the job asks without using its exact keywords.
+
+From the command line: `python find_internships.py` (add `--entry`, `--city Hyderabad`, `--search "machine learning"`, `--min-match 0.5`, `--list`, `--force`, `--sources`).
+
+Applications live in `data/applications.db`, with each resume copied to `data/applications/<id>/`; both stay out of git.
 
 ---
 
@@ -149,6 +177,7 @@ streamlit run app.py
 analyze_github.py          GitHub analyzer CLI
 main.py                    resume builder CLI
 ask.py                     application-answer CLI (index, search, answer, eval)
+find_internships.py        internship finder CLI
 src/
   resume_builder.py        JD matching, selection, LaTeX rendering, compilation
   portfolio/
@@ -167,6 +196,13 @@ src/
     evaluate.py            hit@k / recall@k / MRR
     pipeline.py            "Load my data": GitHub analysis + index refresh
   jd_import.py             job description from PDF / Word / text / HTML
+  jobs/
+    boards.py              list a company's jobs (Greenhouse / Lever / Ashby / SmartRecruiters / Workday /
+                           sitemap / DebugWithShubham), find company boards behind curated links
+    feed.py                India + internship filters, scam signs, scoring, refresh bookkeeping
+    understand.py          requirement lines, matching by meaning against your evidence, AI JD reading
+    fetch.py               job description from a link (Greenhouse / Lever / Ashby / JSON-LD / page)
+    tracker.py             applications, status history, answer bank (SQLite)
 app.py                     Streamlit app: resume + application questions
 eval/questions.yaml        labelled retrieval questions
 scripts/license_report.py  dependency license inventory
