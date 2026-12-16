@@ -24,7 +24,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import yaml
 
@@ -152,6 +152,9 @@ class Entry:
     bullets: List[Bullet] = field(default_factory=list)
     score: float = 0.0
     order: int = 0
+    relevance: float = 0.0        # 0..1, how well the project's evidence covers the JD (by meaning)
+    role_fit: bool = False        # the project shows the kind of work the job title asks for
+    curated: bool = False         # written up by you in career_evidence.yaml, not by the analyzer
 
 
 @dataclass
@@ -180,8 +183,25 @@ class BuildResult:
 DEFAULT_PORTFOLIO_DB = ROOT / "data" / "portfolio.db"
 
 
+LINK_WARNING = "Check link: "
+
+
 def _repo_key(url: str) -> str:
     return str(url or "").lower().rstrip("/").split("github.com/")[-1]
+
+
+def analyzed_repos(db_path: Path) -> set:
+    """Repo keys of every repository the GitHub analyzer has seen (included or not)."""
+    if not db_path.exists():
+        return set()
+    import sqlite3
+    con = sqlite3.connect(str(db_path))
+    try:
+        return {_repo_key(u) for (u,) in con.execute("SELECT url FROM repos") if u}
+    except sqlite3.Error:
+        return set()
+    finally:
+        con.close()
 
 
 def github_projects(db_path: Path) -> List[Dict[str, Any]]:
@@ -228,6 +248,16 @@ def load_evidence(path: Path = DEFAULT_EVIDENCE,
         # projects you wrote by hand win over the analyzer's version of the same repo
         have = {_repo_key(p.get("github_url")) for p in data["projects"] if p.get("github_url")}
         data["projects"] += [p for p in github_projects(portfolio_db) if _repo_key(p["github_url"]) not in have]
+        # a hand-written project whose link names no analyzed repo is a typo'd or renamed
+        # link: the resume would print a dead link and the analyzer's copy of the same
+        # repo would appear as a second project
+        known = analyzed_repos(portfolio_db)
+        data["link_warnings"] = [
+            f"{p.get('title') or 'A project'}: {p['github_url']} is not one of your GitHub repos"
+            for p in data["projects"]
+            if known and p.get("github_url") and "github.com/" in str(p["github_url"])
+            and _repo_key(p["github_url"]) not in known
+        ]
         # skills confirmed in your code anywhere on GitHub (data/skills.yaml)
         from src.portfolio.skills import confirmed_skills
         data["skills"] = list(data.get("skills") or []) + confirmed_skills(portfolio_db.parent / "skills.yaml")
@@ -282,9 +312,12 @@ def _guess_title_company(jd: str) -> Tuple[str, str]:
     return title[:80], company[:60]
 
 
-def analyze_jd(jd_text: str, vocab: Dict[str, str], llm: Optional["LLM"] = None) -> JobDescription:
+def analyze_jd(jd_text: str, vocab: Dict[str, str], llm: Optional["LLM"] = None,
+               extra_skills: Sequence[str] = ()) -> JobDescription:
+    """extra_skills: skills already read from the posting and checked against its text
+    (the AI reading of the JD), added to the ones found by keyword."""
     title, company = _guess_title_company(jd_text)
-    llm_skills: List[str] = []
+    llm_skills: List[str] = [str(s) for s in extra_skills if str(s).strip()]
     if llm:
         try:
             out = llm.json(
@@ -294,12 +327,15 @@ def analyze_jd(jd_text: str, vocab: Dict[str, str], llm: Optional["LLM"] = None)
             )
             title = str(out.get("title") or title)[:80]
             company = str(out.get("company") or company)[:60]
-            llm_skills = [str(s) for s in out.get("skills") or [] if isinstance(s, (str, int))]
+            llm_skills += [str(s) for s in out.get("skills") or [] if isinstance(s, (str, int))]
         except LLMError:
             pass
 
-    matched = find_terms(jd_text, list(vocab))
-    jd_terms = find_terms(jd_text, COMMON_JD_TERMS) | {norm(s) for s in llm_skills}
+    # skills come from the job itself, not its legal footer or benefits list
+    from src.jobs.understand import strip_boilerplate
+    body = strip_boilerplate(jd_text)
+    matched = find_terms(body, list(vocab))
+    jd_terms = find_terms(body, COMMON_JD_TERMS) | {norm(s) for s in llm_skills}
     matched |= {t for t in jd_terms if t in vocab}
     gaps = sorted(t for t in jd_terms if t not in vocab)
     return JobDescription(title=title, company=company, matched=matched, gaps=gaps, raw=jd_text)
@@ -315,8 +351,85 @@ def _score_bullet(b: Bullet, jd: JobDescription) -> float:
     return 2.0 * len(skill_hits) + 1.0 * len(text_hits - skill_hits)
 
 
-def build_entries(ev: Dict[str, Any], jd: JobDescription) -> Tuple[List[Entry], List[Entry]]:
+def _relevance_of(p: Dict[str, Any], relevance: Dict[str, float]) -> float:
+    """A project's semantic relevance, found by its repository name (renamed repos and typos too)."""
+    import difflib
+    if not relevance:
+        return 0.0
+    lower = {k.lower(): v for k, v in relevance.items()}
+    for key in (str(p.get("github_url") or "").rstrip("/").split("/")[-1], str(p.get("title") or "")):
+        key = key.lower().strip()
+        if not key:
+            continue
+        if key in lower:
+            return lower[key]
+        close = difflib.get_close_matches(key, list(lower), n=1, cutoff=0.85)
+        if close:
+            return lower[close[0]]
+    return 0.0
+
+
+# The kind of work a job title asks for, and the kinds of work a project shows. When a JD
+# names little that you have (an SAP ABAP role, say), keyword and meaning scores are all
+# near zero and their small differences are noise; the role then decides: software projects
+# for a software title, ML projects for an ML title.
+ROLE_FAMILIES = [
+    ("ml", re.compile(r"\b(machine learning|ml|ai|artificial intelligence|deep learning|nlp|llms?|gen ?ai|"
+                      r"computer vision|data scien\w*|research)\b", re.I)),
+    ("data", re.compile(r"\b(data analy\w*|analysts?|analytics|business intelligence|bi)\b", re.I)),
+    ("software", re.compile(r"\b(software|sde|swe|developer|backend|back-end|frontend|front-end|full[- ]?stack|"
+                            r"web|devops|cloud|platform|engineer(ing)?|programmer)\b", re.I)),
+]
+PROJECT_FAMILIES = {
+    "ml": re.compile(r"scikit|sklearn|pytorch|tensorflow|keras|xgboost|lightgbm|catboost|machine learning|"
+                     r"classification|regression|nlp|tf-?idf|hugging ?face|transformers|\brag\b|\bllm|"
+                     r"embedding|chromadb|neural", re.I),
+    "data": re.compile(r"pandas|matplotlib|seaborn|exploratory|\beda\b|visuali[sz]|tableau|power ?bi|"
+                       r"dashboard|time series|statistic", re.I),
+    "software": re.compile(r"flask|fastapi|django|react|vue|node|express|rest|\bapis?\b|sqlalchemy|postgres|"
+                           r"mysql|sqlite|redis|celery|jwt|docker|javascript|typescript|\bjava\b|spring|"
+                           r"streamlit|html|css|chrome extension|backend|full[- ]?stack", re.I),
+}
+# below one matching skill (2): it settles near-ties and noise, never a real skill match
+ROLE_WEIGHT = 1.5
+# projects you wrote up yourself in career_evidence.yaml are your pick of your best work:
+# among projects the JD cannot tell apart, they go first (the analyzer's extras fill in)
+CURATED_WEIGHT = 0.5
+
+
+# the kinds of project and skill line that suit each kind of role
+ROLE_ACCEPTS = {"ml": {"ml", "data"}, "data": {"data", "ml"}, "software": {"software"}}
+LANGUAGE_GROUP = re.compile(r"programming|languages?", re.I)
+GENERAL_GROUP = re.compile(r"tools|core|fundamentals|platforms|other", re.I)
+# a resume for a known kind of role keeps at most this many skill lines (other fields' lines go first)
+MAX_SKILL_LINES = 6
+
+
+def role_family(title: str) -> Optional[str]:
+    """ml | data | software | None, from a job title ("AI Engineer" is ml, "Software Engineer I" software)."""
+    for name, rx in ROLE_FAMILIES:
+        if rx.search(title or ""):
+            return name
+    return None
+
+
+def project_families(p: Dict[str, Any]) -> set:
+    """The kinds of work a project shows, from its title, stack and bullet skills."""
+    text = " ".join([str(p.get("title") or ""), " ".join(map(str, p.get("tech_stack") or []))]
+                    + [" ".join(map(str, b.get("skills") or [])) for b in p.get("bullets") or []])
+    return {name for name, rx in PROJECT_FAMILIES.items() if rx.search(text)}
+
+
+# how much semantic relevance (0..1) adds to a project's keyword score (a bullet with two
+# matching skills scores about 4): enough to lift a project that does what the job asks in
+# other words, not enough to bury one that names the job's exact stack
+RELEVANCE_WEIGHT = 5.0
+
+
+def build_entries(ev: Dict[str, Any], jd: JobDescription,
+                  relevance: Optional[Dict[str, float]] = None) -> Tuple[List[Entry], List[Entry]]:
     experiences, projects = [], []
+    family = role_family(jd.title)
     for i, e in enumerate(ev["experiences"]):
         ent = Entry("experience", e.get("role", ""), e.get("organization", ""),
                     e.get("dates", ""), location=e.get("location", ""), order=i)
@@ -327,6 +440,9 @@ def build_entries(ev: Dict[str, Any], jd: JobDescription) -> Tuple[List[Entry], 
         links = {k: v for k, v in (("GitHub", p.get("github_url")), ("Live", p.get("live_url"))) if v}
         ent = Entry("project", p.get("title", ""), dates=p.get("dates", ""), links=links,
                     tech=list(p.get("tech_stack") or []), order=i)
+        ent.relevance = _relevance_of(p, relevance or {})
+        ent.role_fit = bool(family) and family in project_families(p)
+        ent.curated = p.get("source") != "github"
         ent.bullets = [Bullet(b.get("text", ""), b.get("skills") or [], original=b.get("text", ""))
                        for b in p.get("bullets") or [] if b.get("text")]
         projects.append(ent)
@@ -337,7 +453,9 @@ def build_entries(ev: Dict[str, Any], jd: JobDescription) -> Tuple[List[Entry], 
         # most relevant bullets first; stable, so ties keep the author's order
         ent.bullets.sort(key=lambda b: -b.score)
         tech_hits = {norm(t) for t in ent.tech} & jd.matched
-        ent.score = sum(b.score for b in ent.bullets[:3]) + 1.5 * len(tech_hits)
+        ent.score = sum(b.score for b in ent.bullets[:3]) + 1.5 * len(tech_hits) \
+            + RELEVANCE_WEIGHT * ent.relevance + ROLE_WEIGHT * ent.role_fit \
+            + CURATED_WEIGHT * ent.curated
         # put JD-matching tech first in the project heading
         ent.tech.sort(key=lambda t: norm(t) not in jd.matched)
 
@@ -351,12 +469,32 @@ def skills_section(vocab: Dict[str, str], jd: JobDescription, per_line: int = 12
     your own categories and wording are kept, and JD-matched items move to the front
     of each line. Without it, your skills are grouped automatically."""
     if groups:
-        rows = []
-        for name, items in groups.items():
+        family = role_family(jd.title)
+        wanted = ROLE_ACCEPTS.get(family or "", set())
+        ranked = []
+        for i, (name, items) in enumerate(groups.items()):
             items = [str(i) for i in (items or []) if str(i).strip()]
-            items.sort(key=lambda t: norm(t) not in jd.matched and not find_terms(t, list(jd.matched)))
-            if items:
-                rows.append((name, items[:per_line]))
+            if not items:
+                continue
+            hit = lambda t: norm(t) in jd.matched or bool(find_terms(t, list(jd.matched)))  # noqa: E731
+            items.sort(key=lambda t: not hit(t))
+            matched = sum(hit(t) for t in items)
+            # how much of the line is the job's kind of work ("Web & Backend" for a software role)
+            role_hits = sum(1 for t in items if any(PROJECT_FAMILIES[f].search(t) for f in wanted))
+            if LANGUAGE_GROUP.search(name):
+                tier = 0                      # programming languages lead every resume
+            elif matched or role_hits:
+                tier = 1
+            elif GENERAL_GROUP.search(name):
+                tier = 2
+            else:
+                tier = 3                      # another field's skills: last, and dropped when space is short
+            ranked.append(((tier, -matched, -role_hits, i) if family else (i,), name, items[:per_line]))
+        ranked.sort(key=lambda r: r[0])
+        rows = [(name, items) for _, name, items in ranked]
+        if family:      # other fields' lines are sorted last; they fill the space that is left
+            on_role = sum(1 for key, _, _ in ranked if key[0] < 3)
+            rows = rows[:max(MAX_SKILL_LINES, on_role)]
         return rows
     auto: Dict[str, List[str]] = {name: [] for name, _ in CATEGORIES}
     auto["Tools & Platforms"] = []
@@ -704,12 +842,16 @@ def build_resume(jd_text: str, out_dir: Path = ROOT / "output",
                  evidence_path: Path = DEFAULT_EVIDENCE, use_llm: bool = False,
                  model: Optional[str] = None, compile_it: bool = True, provider: Optional[str] = None,
                  template_path: Path = DEFAULT_TEMPLATE, progress=None,
-                 portfolio_db: Optional[Path] = DEFAULT_PORTFOLIO_DB, extras_mode: str = "auto") -> BuildResult:
+                 portfolio_db: Optional[Path] = DEFAULT_PORTFOLIO_DB, extras_mode: str = "auto",
+                 jd_skills: Sequence[str] = (), relevance: Optional[Dict[str, float]] = None) -> BuildResult:
+    """jd_skills: skills from the checked AI reading of the JD. relevance: per repository, how well
+    its indexed evidence covers the JD's requirements (src.jobs.understand.Evidence.by_source)."""
     log: List[str] = []
     ev = load_evidence(evidence_path, portfolio_db)
     n_gh = sum(1 for p in ev["projects"] if p.get("source") == "github")
     if n_gh:
         log.append(f"{n_gh} extra project(s) available from the GitHub analysis")
+    log += [LINK_WARNING + w for w in ev.get("link_warnings") or []]
     vocab = candidate_vocabulary(ev)
 
     llm = None
@@ -722,8 +864,14 @@ def build_resume(jd_text: str, out_dir: Path = ROOT / "output",
 
     # Keyword matching against the candidate's own vocabulary is reliable and
     # instant; asking a small local model to parse the JD as well adds little.
-    jd = analyze_jd(jd_text, vocab)
-    experiences, projects = build_entries(ev, jd)
+    jd = analyze_jd(jd_text, vocab, extra_skills=jd_skills)
+    if jd_skills:
+        log.append(f"{len(jd_skills)} skill(s) from the AI reading of the job description")
+    experiences, projects = build_entries(ev, jd, relevance)
+    if relevance:
+        lifted = [p.title for p in projects if p.relevance >= 0.5]
+        log.append("projects ranked by meaning as well as keywords"
+                   + (f"; closest to this job: {', '.join(lifted[:3])}" if lifted else ""))
     skills = skills_section(vocab, jd, groups=ev.get("skill_groups"))
 
     extras = choose_extras(ev, jd, extras_mode)

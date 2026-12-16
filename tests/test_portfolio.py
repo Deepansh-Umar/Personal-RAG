@@ -121,6 +121,8 @@ def test_hand_written_project_wins_over_github_version(repo, tmp_path):
     ev = rb.load_evidence(FIXTURE, portfolio_db=db_path)   # fixture already has .../parking
     assert [p["title"] for p in ev["projects"]].count("Parking Manager") == 1
     assert "Parking App" not in [p["title"] for p in ev["projects"]]
+    # the fixture's .../sentiment link names no analyzed repo: flagged, .../parking is not
+    assert len(ev["link_warnings"]) == 1 and "alex-example/sentiment" in ev["link_warnings"][0]
 
 
 def test_helpers():
